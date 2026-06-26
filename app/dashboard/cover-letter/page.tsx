@@ -4,11 +4,12 @@ import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     FileText, Sparkles, Loader2, Copy, CheckCircle2,
-    Briefcase, Zap, RefreshCw, Download
+    Briefcase, Zap, RefreshCw, Download, Eye
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
+import CVPreviewModal from "@/components/ui/CVPreviewModal";
 
 interface CoverLetterResult {
     cover_letter: string;
@@ -21,7 +22,9 @@ export default function CoverLetterWriterPage() {
     const [cvs, setCvs] = useState<any[]>([]);
     const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
     const [result, setResult] = useState<CoverLetterResult | null>(null);
+    const [editedLetter, setEditedLetter] = useState("");
     const [hasCopied, setHasCopied] = useState(false);
+    const [previewCv, setPreviewCv] = useState<any | null>(null);
 
     useEffect(() => {
         const fetchCVs = async () => {
@@ -52,6 +55,7 @@ export default function CoverLetterWriterPage() {
                 cv_id: selectedCvId
             });
             setResult(res.data);
+            setEditedLetter(res.data?.cover_letter ?? "");
             toast.success("Cover letter ready!", { id: loadingId });
         } catch (err: any) {
             toast.error(err.response?.data?.error || "Failed to generate cover letter.", { id: loadingId });
@@ -62,7 +66,7 @@ export default function CoverLetterWriterPage() {
 
     const copyToClipboard = () => {
         if (!result) return;
-        navigator.clipboard.writeText(result?.cover_letter ?? '');
+        navigator.clipboard.writeText(editedLetter ?? '');
         setHasCopied(true);
         toast.success("Copied to clipboard!");
         setTimeout(() => setHasCopied(false), 2000);
@@ -72,6 +76,10 @@ export default function CoverLetterWriterPage() {
         if (!result) return;
         const printWindow = window.open('', '_blank');
         if (!printWindow) return;
+        const safeLetter = (editedLetter ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
         printWindow.document.write(`
             <html>
                 <head>
@@ -83,7 +91,7 @@ export default function CoverLetterWriterPage() {
                     </style>
                 </head>
                 <body>
-                    <div class="content">${result?.cover_letter ?? ''}</div>
+                    <div class="content">${safeLetter}</div>
                     <script>window.onload = function() { window.print(); window.close(); }</script>
                 </body>
             </html>
@@ -130,11 +138,11 @@ export default function CoverLetterWriterPage() {
                             ) : (
                                 <div className="space-y-2">
                                     {cvs.map((cv) => (
-                                        <button
+                                        <div
                                             key={cv.id}
                                             onClick={() => setSelectedCvId(cv.id)}
                                             className={cn(
-                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border",
+                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border cursor-pointer",
                                                 selectedCvId === cv.id
                                                     ? "bg-blue-600 text-white border-blue-600"
                                                     : "bg-zinc-50 text-zinc-700 border-transparent hover:border-zinc-200 hover:bg-white"
@@ -147,8 +155,19 @@ export default function CoverLetterWriterPage() {
                                                 <p className="text-xs font-bold truncate">{cv.profile_name || cv.filename}</p>
                                                 {cv.is_active && <p className={cn("text-[10px]", selectedCvId === cv.id ? "text-blue-200" : "text-blue-500")}>Active</p>}
                                             </div>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); setPreviewCv(cv); }}
+                                                title="View resume"
+                                                className={cn(
+                                                    "h-6 w-6 shrink-0 rounded-md flex items-center justify-center transition-all",
+                                                    selectedCvId === cv.id ? "text-white/80 hover:bg-white/20" : "text-zinc-400 hover:bg-zinc-100 hover:text-blue-600"
+                                                )}
+                                            >
+                                                <Eye className="h-3.5 w-3.5" />
+                                            </button>
                                             {selectedCvId === cv.id && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />}
-                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -200,7 +219,7 @@ export default function CoverLetterWriterPage() {
                                     <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-50">
                                         <div>
                                             <p className="text-sm font-black text-zinc-900">Cover Letter</p>
-                                            <p className="text-[11px] text-zinc-400">Ready to submit</p>
+                                            <p className="text-[11px] text-zinc-400">Edit freely before you submit</p>
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <button
@@ -228,9 +247,10 @@ export default function CoverLetterWriterPage() {
                                     {/* Letter body */}
                                     <div className="p-6">
                                         <textarea
-                                            readOnly
-                                            value={result?.cover_letter ?? ''}
-                                            className="w-full min-h-96 bg-zinc-50 border border-zinc-100 rounded-xl p-5 outline-none text-sm text-zinc-700 leading-relaxed resize-none"
+                                            value={editedLetter}
+                                            onChange={(e) => setEditedLetter(e.target.value)}
+                                            spellCheck
+                                            className="w-full min-h-96 bg-zinc-50 border border-zinc-100 rounded-xl p-5 outline-none focus:bg-white focus:border-blue-500 transition-all text-sm text-zinc-700 leading-relaxed resize-y"
                                             style={{ fontFamily: '"Georgia", serif' }}
                                         />
                                     </div>
@@ -264,6 +284,8 @@ export default function CoverLetterWriterPage() {
                     </AnimatePresence>
                 </div>
             </div>
+
+            <CVPreviewModal cv={previewCv} onClose={() => setPreviewCv(null)} />
         </div>
     );
 }

@@ -16,6 +16,7 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } from "docx";
 import { saveAs } from "file-saver";
+import CVPreviewModal from "@/components/ui/CVPreviewModal";
 
 interface OptimizerResult {
     optimized_summary: string;
@@ -61,6 +62,7 @@ export default function ResumeOptimizerPage() {
     const [isOptimizing, setIsOptimizing] = useState(false);
     const [cvs, setCvs] = useState<any[]>([]);
     const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
+    const [previewCv, setPreviewCv] = useState<any | null>(null);
 
     const [isEditing, setIsEditing] = useState(false);
     const [resumeData, setResumeData] = useState<EditableResume | null>(null);
@@ -924,11 +926,11 @@ export default function ResumeOptimizerPage() {
                             ) : (
                                 <div className="space-y-2">
                                     {cvs.map((cv) => (
-                                        <button
+                                        <div
                                             key={cv.id}
                                             onClick={() => setSelectedCvId(cv.id)}
                                             className={cn(
-                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border",
+                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border cursor-pointer",
                                                 selectedCvId === cv.id
                                                     ? "bg-blue-600 text-white border-blue-600"
                                                     : "bg-zinc-50 text-zinc-700 border-transparent hover:border-zinc-200 hover:bg-white"
@@ -941,8 +943,19 @@ export default function ResumeOptimizerPage() {
                                                 <p className="text-xs font-bold truncate">{cv.profile_name || cv.filename}</p>
                                                 {cv.is_active && <p className={cn("text-[10px]", selectedCvId === cv.id ? "text-blue-200" : "text-blue-500")}>Active</p>}
                                             </div>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); setPreviewCv(cv); }}
+                                                title="View resume"
+                                                className={cn(
+                                                    "h-6 w-6 shrink-0 rounded-md flex items-center justify-center transition-all",
+                                                    selectedCvId === cv.id ? "text-white/80 hover:bg-white/20" : "text-zinc-400 hover:bg-zinc-100 hover:text-blue-600"
+                                                )}
+                                            >
+                                                <Eye className="h-3.5 w-3.5" />
+                                            </button>
                                             {selectedCvId === cv.id && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />}
-                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -997,6 +1010,8 @@ export default function ResumeOptimizerPage() {
                     </div>
                 </div>
             </div>
+
+            <CVPreviewModal cv={previewCv} onClose={() => setPreviewCv(null)} />
         </div>
     );
 }

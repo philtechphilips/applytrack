@@ -4,11 +4,12 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     PenTool, Sparkles, Loader2, Copy, CheckCircle2,
-    FileText, Zap, RefreshCw
+    FileText, Zap, RefreshCw, Eye
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
+import CVPreviewModal from "@/components/ui/CVPreviewModal";
 
 interface ProposalResult {
     proposal: string;
@@ -21,7 +22,9 @@ export default function ProposalWriterPage() {
     const [cvs, setCvs] = useState<any[]>([]);
     const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
     const [result, setResult] = useState<ProposalResult | null>(null);
+    const [editedProposal, setEditedProposal] = useState("");
     const [hasCopied, setHasCopied] = useState(false);
+    const [previewCv, setPreviewCv] = useState<any | null>(null);
 
     useEffect(() => {
         const fetchCVs = async () => {
@@ -52,6 +55,7 @@ export default function ProposalWriterPage() {
                 cv_id: selectedCvId
             });
             setResult(res.data);
+            setEditedProposal(res.data?.proposal ?? "");
             toast.success("Proposal ready!", { id: loadingId });
         } catch (err: any) {
             toast.error(err.response?.data?.error || "Failed to generate proposal.", { id: loadingId });
@@ -62,7 +66,7 @@ export default function ProposalWriterPage() {
 
     const copyToClipboard = () => {
         if (!result) return;
-        navigator.clipboard.writeText(result?.proposal ?? '');
+        navigator.clipboard.writeText(editedProposal ?? '');
         setHasCopied(true);
         toast.success("Copied to clipboard!");
         setTimeout(() => setHasCopied(false), 2000);
@@ -107,11 +111,11 @@ export default function ProposalWriterPage() {
                             ) : (
                                 <div className="space-y-2">
                                     {cvs.map((cv) => (
-                                        <button
+                                        <div
                                             key={cv.id}
                                             onClick={() => setSelectedCvId(cv.id)}
                                             className={cn(
-                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border",
+                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border cursor-pointer",
                                                 selectedCvId === cv.id
                                                     ? "bg-blue-600 text-white border-blue-600"
                                                     : "bg-zinc-50 text-zinc-700 border-transparent hover:border-zinc-200 hover:bg-white"
@@ -124,8 +128,19 @@ export default function ProposalWriterPage() {
                                                 <p className="text-xs font-bold truncate">{cv.profile_name || cv.filename}</p>
                                                 {cv.is_active && <p className={cn("text-[10px]", selectedCvId === cv.id ? "text-blue-200" : "text-blue-500")}>Active</p>}
                                             </div>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => { e.stopPropagation(); setPreviewCv(cv); }}
+                                                title="View resume"
+                                                className={cn(
+                                                    "h-6 w-6 shrink-0 rounded-md flex items-center justify-center transition-all",
+                                                    selectedCvId === cv.id ? "text-white/80 hover:bg-white/20" : "text-zinc-400 hover:bg-zinc-100 hover:text-blue-600"
+                                                )}
+                                            >
+                                                <Eye className="h-3.5 w-3.5" />
+                                            </button>
                                             {selectedCvId === cv.id && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />}
-                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -177,7 +192,7 @@ export default function ProposalWriterPage() {
                                     <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-50">
                                         <div>
                                             <p className="text-sm font-black text-zinc-900">Your Proposal</p>
-                                            <p className="text-[11px] text-zinc-400">Ready to paste on Upwork</p>
+                                            <p className="text-[11px] text-zinc-400">Edit it, then paste on Upwork</p>
                                         </div>
                                         <button
                                             onClick={copyToClipboard}
@@ -196,9 +211,10 @@ export default function ProposalWriterPage() {
                                     {/* Proposal body */}
                                     <div className="p-6">
                                         <textarea
-                                            readOnly
-                                            value={result?.proposal ?? ''}
-                                            className="w-full min-h-96 bg-zinc-50 border border-zinc-100 rounded-xl p-5 outline-none text-sm text-zinc-700 leading-relaxed resize-none"
+                                            value={editedProposal}
+                                            onChange={(e) => setEditedProposal(e.target.value)}
+                                            spellCheck
+                                            className="w-full min-h-96 bg-zinc-50 border border-zinc-100 rounded-xl p-5 outline-none focus:bg-white focus:border-blue-500 transition-all text-sm text-zinc-700 leading-relaxed resize-y"
                                         />
                                     </div>
                                 </div>
@@ -231,6 +247,8 @@ export default function ProposalWriterPage() {
                     </AnimatePresence>
                 </div>
             </div>
+
+            <CVPreviewModal cv={previewCv} onClose={() => setPreviewCv(null)} />
         </div>
     );
 }
