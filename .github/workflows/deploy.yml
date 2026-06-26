@@ -34,20 +34,20 @@ jobs:
           script: |
             set -e
 
-            echo "--- Pulling latest frontend code ---"
-            cd /var/www/offerra/offerra
-
-            git pull origin main
-
-            echo "--- Installing dependencies ---"
-            npm install
-
-            echo "--- Building app ---"
-            npm run build
-
             echo "--- Load NVM ---"
             export NVM_DIR="$HOME/.nvm"
             source "$NVM_DIR/nvm.sh"
+
+            echo "--- Resetting to latest frontend code ---"
+            cd /var/www/offerra/offerra
+            git fetch origin main
+            git reset --hard origin/main
+
+            echo "--- Installing dependencies ---"
+            npm ci
+
+            echo "--- Building app ---"
+            npm run build
 
             echo "--- Restarting app ---"
             pm2 restart offerra || pm2 start npm --name "offerra" -- start
